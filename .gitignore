@@ -1,0 +1,6 @@
+backend/hospital-app
+.DS_Store
+*.wsp
+*.swo
+~
+.env

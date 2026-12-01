@@ -1,0 +1,110 @@
+cd /devops/docker/hospital-management
+sudo mkdir -p frontend
+sudo chown -R $USER:$USER frontend
+
+cat << 'EOF' > frontend/index.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini Hospital Management System</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 850px; margin: 2rem auto; padding: 0 1rem; background: #f4f7f9; color: #222; }
+    h1 { color: #0f4c81; }
+    .card { background: #fff; padding: 1.25rem; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 1.5rem; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem; }
+    input, select, button { padding: 0.6rem; border: 1px solid #ccc; border-radius: 5px; font-size: 0.95rem; }
+    button { background: #0f4c81; color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    button:hover { background: #09355c; }
+    button.delete { background: #c0392b; padding: 0.35rem 0.7rem; font-size: 0.85rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+    th, td { text-align: left; padding: 0.65rem; border-bottom: 1px solid #e5e9ec; }
+    th { background: #eef3f7; }
+    .badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 4px; font-size: 0.8rem; font-weight: bold; background: #e1ecf4; color: #0f4c81; }
+  </style>
+</head>
+<body>
+  <h1>Mini Hospital Management System</h1>
+
+  <div class="card">
+    <h3>Register New Patient</h3>
+    <form id="patientForm" class="form-grid">
+      <input type="text" id="name" placeholder="Full Name" required>
+      <input type="number" id="age" placeholder="Age" min="0" max="130" required>
+      <select id="gender" required>
+        <option value="">Gender</option>
+        <option value="Male">Male</option>
+        <option value="Female">Female</option>
+        <option value="Other">Other</option>
+      </select>
+      <input type="text" id="diagnosis" placeholder="Diagnosis" required>
+      <button type="submit">Register Patient</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3>Patient Records</h3>
+      <span id="cacheStatus" class="badge">Cache: -</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Age</th>
+          <th>Gender</th>
+          <th>Diagnosis</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="patientTable"></tbody>
+    </table>
+  </div>
+
+  <script>
+    async function loadPatients() {
+      const res = await fetch('/api/patients');
+      const cacheHeader = res.headers.get('X-Cache') || 'N/A';
+      document.getElementById('cacheStatus').textContent = 'Redis Cache: ' + cacheHeader;
+      const patients = await res.json();
+      const tbody = document.getElementById('patientTable');
+      tbody.innerHTML = patients.map(p => `
+        <tr>
+          <td>${p.id}</td>
+          <td>${p.name}</td>
+          <td>${p.age}</td>
+          <td>${p.gender}</td>
+          <td>${p.diagnosis}</td>
+          <td><button class="delete" onclick="deletePatient(${p.id})">Delete</button></td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('patientForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await fetch('/api/patients', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('name').value,
+          age: parseInt(document.getElementById('age').value, 10),
+          gender: document.getElementById('gender').value,
+          diagnosis: document.getElementById('diagnosis').value
+        })
+      });
+      e.target.reset();
+      loadPatients();
+    });
+
+    async function deletePatient(id) {
+      await fetch(`/api/patients/${id}`, { method: 'DELETE' });
+      loadPatients();
+    }
+
+    loadPatients();
+  </script>
+</body>
+</html>
+EOF
